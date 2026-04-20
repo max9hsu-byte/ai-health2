@@ -1,0 +1,20 @@
+{
+  "package_name": "com.example.ai_health_flutter_advanced",
+  "includes": {
+    "flutter_project": true,
+    "figma_full_pack_v3": true,
+    "codemagic_regen_android": true
+  },
+  "major_features": [
+    "local_encrypted_storage",
+    "multilingual_ui",
+    "ocr_capture",
+    "bluetooth_scan",
+    "pdf_export",
+    "share_export",
+    "genetic_model",
+    "full_report_with_gene_cross_analysis",
+    "figma_design_assets_v3",
+    "codemagic_android_build"
+  ]
+}

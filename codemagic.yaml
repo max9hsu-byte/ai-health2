@@ -1,0 +1,163 @@
+workflows:
+  android-apk-debug:
+    name: AI Health Android Debug APK
+    max_build_duration: 60
+    environment:
+      flutter: stable
+    scripts:
+      - name: Verify project structure
+        script: |
+          pwd
+          ls -la
+          test -f pubspec.yaml
+      - name: Recreate supported Android project
+        script: |
+          rm -rf android
+          flutter create . --platforms=android --org com.example
+      - name: Patch Android permissions and minSdk
+        script: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          manifest.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+              <application
+                  android:label="AI Health App"
+                  android:name="${applicationName}"
+                  android:icon="@mipmap/ic_launcher">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:theme="@style/LaunchTheme"
+                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+                      android:hardwareAccelerated="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <meta-data
+                        android:name="io.flutter.embedding.android.NormalTheme"
+                        android:resource="@style/NormalTheme" />
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <meta-data android:name="flutterEmbedding" android:value="2" />
+              </application>
+              <queries>
+                  <intent>
+                      <action android:name="android.bluetooth.adapter.action.REQUEST_ENABLE" />
+                  </intent>
+              </queries>
+          </manifest>
+          """, encoding="utf-8")
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text(encoding="utf-8")
+          text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 23")
+          if "multiDexEnabled = true" not in text:
+              text = text.replace('versionName = flutter.versionName', 'versionName = flutter.versionName\n        multiDexEnabled = true')
+          if 'implementation("androidx.multidex:multidex:2.0.1")' not in text:
+              text += '\n\ndependencies {\n    implementation("androidx.multidex:multidex:2.0.1")\n}\n'
+          gradle.write_text(text, encoding="utf-8")
+          PY
+      - name: Get Flutter packages
+        script: |
+          flutter pub get
+      - name: Flutter doctor
+        script: |
+          flutter doctor -v
+      - name: Build debug APK
+        script: |
+          flutter build apk --debug -v
+    artifacts:
+      - build/app/outputs/flutter-apk/app-debug.apk
+
+  android-apk-release:
+    name: AI Health Android Release APK
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      android_signing:
+        - ai_health_keystore
+    scripts:
+      - name: Verify project structure
+        script: |
+          test -f pubspec.yaml
+      - name: Recreate supported Android project
+        script: |
+          rm -rf android
+          flutter create . --platforms=android --org com.example
+      - name: Patch Android permissions and signing
+        script: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          manifest.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <application
+                  android:label="AI Health App"
+                  android:name="${applicationName}"
+                  android:icon="@mipmap/ic_launcher">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:theme="@style/LaunchTheme"
+                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+                      android:hardwareAccelerated="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <meta-data
+                        android:name="io.flutter.embedding.android.NormalTheme"
+                        android:resource="@style/NormalTheme" />
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <meta-data android:name="flutterEmbedding" android:value="2" />
+              </application>
+          </manifest>
+          """, encoding="utf-8")
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text(encoding="utf-8")
+          text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 23")
+          if "multiDexEnabled = true" not in text:
+              text = text.replace('versionName = flutter.versionName', 'versionName = flutter.versionName\n        multiDexEnabled = true')
+          if 'implementation("androidx.multidex:multidex:2.0.1")' not in text:
+              text += '\n\ndependencies {\n    implementation("androidx.multidex:multidex:2.0.1")\n}\n'
+          if 'key.properties' not in text:
+              text = 'import java.util.Properties\nimport java.io.FileInputStream\n\n' + text
+              text = text.replace('android {', 'val keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file("key.properties")\nif (keystorePropertiesFile.exists()) {\n    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n}\n\nandroid {')
+              text = text.replace('buildTypes {', '    signingConfigs {\n        create("release") {\n            if (keystorePropertiesFile.exists()) {\n                storeFile = file(keystoreProperties["storeFile"] as String)\n                storePassword = keystoreProperties["storePassword"] as String\n                keyAlias = keystoreProperties["keyAlias"] as String\n                keyPassword = keystoreProperties["keyPassword"] as String\n            }\n        }\n    }\n\n    buildTypes {')
+              text = text.replace('getByName("release") {', 'getByName("release") {\n            signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")')
+          gradle.write_text(text, encoding="utf-8")
+          PY
+      - name: Configure signing
+        script: |
+          cat > "$CM_BUILD_DIR/android/key.properties" <<EOF
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyPassword=$CM_KEY_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          storeFile=$CM_KEYSTORE_PATH
+          EOF
+      - name: Get Flutter packages
+        script: |
+          flutter pub get
+      - name: Build release APK
+        script: |
+          flutter build apk --release -v
+    artifacts:
+      - build/app/outputs/flutter-apk/app-release.apk

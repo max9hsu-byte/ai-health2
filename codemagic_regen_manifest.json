@@ -1,0 +1,8 @@
+{
+  "strategy": "Regenerate Android folder on Codemagic before build",
+  "solves": [
+    "unsupported Gradle project",
+    "missing gradle wrapper",
+    "nonstandard android structure"
+  ]
+}
